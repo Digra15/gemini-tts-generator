@@ -843,11 +843,46 @@ function cleanPcmTail(pcm, sampleRate){
     }
     break; // hanya jeda hening terdekat dari akhir yang dinilai
   }
-  // Langkah 3: ledakan menempel di kata terakhir, tanpa jeda hening
-  // sebelumnya. Di 500 ms terakhir, jendela yang jauh lebih keras dari
-  // ucapan sebelumnya dipotong bila 5 detik sebelumnya memang berisi
-  // ucapan (puncak >4000). Syarat jeda nol dihapus: tidak semua ledakan
-  // punya jeda nol di tengahnya.
+  // Langkah 3: dentum di ujung (drum) yang menempel di kata terakhir.
+  // Cirinya bukan kerasnya: suara yang keras (mis. Vindemiatrix) sama
+  // kerasnya dengan dentum, jadi patokan keras gagal. Cirinya adalah
+  // bentuknya: transien broadband, tiap sampel melonjak tajam.
+  // (a) Cari jeda sepi terakhir (rata-rata 50 ms di bawah 1500) dalam
+  // 600 ms terakhir; segmen sesudahnya dipotong bila pendek (<=500 ms)
+  // dan kasar (mean |selisih antar sampel| >2000 dan >4x ucapan
+  // 2 detik sebelumnya). (b) Bila tidak kena (a), pakai patokan lama:
+  // jendela di 500 ms terakhir yang >2x puncak 5 detik sebelumnya.
+  var scanFrom=Math.max(0,end-60);
+  var dipEnd=-1;
+  for(var d=end-5;d>=scanFrom;d--){
+    var avg5=0;
+    for(var k=0;k<5;k++)avg5+=rms[d+k];
+    avg5/=5;
+    if(avg5<1500){
+      var e2=d+5;
+      while(e2<end&&rms[e2]<1500)e2++;
+      dipEnd=e2;
+      break;
+    }
+  }
+  function meanDiff(w0,w1){
+    var s=0,c=0,prev=dv.getInt16(w0*win*2,true);
+    for(var w=w0;w<w1;w++){
+      for(var i=0;i<win;i++){
+        var cur=dv.getInt16((w*win+i)*2,true);
+        s+=Math.abs(cur-prev);c++;prev=cur;
+      }
+    }
+    return c?s/c:0;
+  }
+  if(dipEnd>=0){
+    var segLen=end-dipEnd;
+    if(segLen>=2&&segLen<=50){
+      var tailDiff=meanDiff(dipEnd,end);
+      var refDiff=meanDiff(Math.max(0,dipEnd-200),dipEnd);
+      if(tailDiff>2000&&tailDiff>4*refDiff)end=dipEnd;
+    }
+  }
   var tailStart=Math.max(0,end-50);
   var refMax=0;
   for(var r=Math.max(0,tailStart-500);r<tailStart;r++){if(rms[r]>refMax)refMax=rms[r]}
