@@ -789,7 +789,7 @@ function syncDefaultModel(){var v=$("defaultModel").value;$("modelSel").value=v;
 // ucapan selesai. Polanya ada tiga: (1) statis/hening persis di ujung file,
 // (2) ledakan statis singkat yang muncul SETELAH jeda hening pendek di
 // dekat akhir, lalu hening lagi, (3) ledakan yang menempel di kata
-// terakhir tanpa jeda hening sebelumnya, dengan jeda nol-persis di
+// terakhir tanpa jeda hening sebelumnya, kadang dengan jeda nol-persis di
 // dalamnya — pola kedua dan ketiga lolos dari pangkasan ujung biasa,
 // jadi ditangani khusus. Audio dianalisis per jendela 10 ms:
 // jendela "sampah" = hening (RMS kecil) atau noise broadband (zero-crossing
@@ -845,19 +845,15 @@ function cleanPcmTail(pcm, sampleRate){
   }
   // Langkah 3: ledakan menempel di kata terakhir, tanpa jeda hening
   // sebelumnya. Di 500 ms terakhir, jendela yang jauh lebih keras dari
-  // ucapan sebelumnya hanya dibuang bila sesudahnya ada jeda nol-persis
-  // (rms===0) — ciri artefak, bukan kata terakhir yang wajar.
+  // ucapan sebelumnya dipotong bila 5 detik sebelumnya memang berisi
+  // ucapan (puncak >4000). Syarat jeda nol dihapus: tidak semua ledakan
+  // punya jeda nol di tengahnya.
   var tailStart=Math.max(0,end-50);
   var refMax=0;
   for(var r=Math.max(0,tailStart-500);r<tailStart;r++){if(rms[r]>refMax)refMax=rms[r]}
-  var bar=2*refMax;
-  for(var q=tailStart;q<end;q++){
-    if(rms[q]>bar){
-      var hasZero=false;
-      for(var z=q+1;z<end;z++){if(rms[z]===0){hasZero=true;break}}
-      if(hasZero)end=q;
-      break; // hanya jendela keras pertama yang dinilai
-    }
+  if(refMax>4000){
+    var bar=2*refMax;
+    for(var q=tailStart;q<end;q++){if(rms[q]>bar){end=q;break}}
   }
   var endSample=end*win;
   var out=new Uint8Array(endSample*2);
