@@ -421,19 +421,7 @@ audio{width:100%;margin-top:12px;height:44px}
 
         <hr class="divider">
 
-        <label for="styleInput">Instruksi gaya <span class="opt">(opsional — hanya arahan nada, tidak akan dibacakan)</span></label>
-        <div class="chips" style="margin-top:0;margin-bottom:12px">
-          <button class="chip style-chip" data-style="edukasi" onclick="setStylePreset('edukasi',this)">Edukasi</button>
-          <button class="chip style-chip" data-style="ceria" onclick="setStylePreset('ceria',this)">Ceria</button>
-          <button class="chip style-chip" data-style="berita" onclick="setStylePreset('berita',this)">Pembawa Berita</button>
-          <button class="chip style-chip" data-style="tenang" onclick="setStylePreset('tenang',this)">Tenang &amp; Pelan</button>
-          <button class="chip style-chip" data-style="semangat" onclick="setStylePreset('semangat',this)">Bersemangat</button>
-          <button class="chip style-chip" data-style="tegas" onclick="setStylePreset('tegas',this)">Tegas &amp; Formal</button>
-          <button class="chip style-chip" data-style="bisik" onclick="setStylePreset('bisik',this)">Berbisik</button>
-        </div>
-        <input type="text" id="styleInput" placeholder="Atau tulis sendiri, mis: seperti guru menjelaskan ke murid SD">
-        <div class="style-note" id="styleNote"></div>
-        <p class="hint" style="margin-top:10px">Pilih preset di atas atau tulis instruksimu sendiri. Apa pun yang kamu tulis di sini dikirim sebagai <strong>catatan sutradara</strong> yang terpisah dari naskah — kata-katanya tidak ikut terucap di audio, hanya nadanya yang dipakai.</p>
+        <p class="hint" style="margin-top:10px">Instruksi gaya dinonaktifkan sementara karena perintahnya ikut terucap di audio. Yang dikirim ke Gemini hanya naskahmu, bahasa dikunci lewat pilihan Bahasa di bawah.</p>
 
         <div class="row" style="margin-top:18px">
           <div>
@@ -589,65 +577,13 @@ var VOICES=[
 ["Alnilam","Tegas"],["Schedar","Stabil"],["Gacrux","Dewasa"],["Pulcherrima","Percaya diri"],["Sulafat","Hangat"],
 ["Sadachbia","Lincah"],["Sadaltager","Berwawasan"],["Vindemiatrix","Lembut"],["Zubenelgenubi","Kasual"]
 ];
-var state={apiKey:"",voice:"Kore",history:[],count:0,lastBlob:null,lastUrl:null,presetEn:"",presetLabel:""};
+var state={apiKey:"",voice:"Kore",history:[],count:0,lastBlob:null,lastUrl:null};
 var examples=[
 "Halo semuanya, selamat datang kembali! Senang sekali bisa menyapa kalian hari ini. Jangan lupa dengarkan sampai selesai ya.",
 "Promo spesial hari ini! Dapatkan diskon hingga lima puluh persen untuk semua produk pilihan. Stok terbatas, jadi jangan sampai kehabisan!",
 "Tahukah kamu? Suara manusia memiliki ciri unik seperti sidik jari. Teknologi text to speech modern belajar dari pola suara alami untuk menghasilkan ucapan yang terdengar hidup.",
-"Say cheerfully: Hey there! Welcome to our show. Today is going to be an amazing day, full of energy and good vibes!"
+"Hey there! Welcome to our show. Today is going to be an amazing day, full of energy and good vibes!"
 ];
-
-/* ——— Instruksi gaya ———
-   Arahan gaya dibuat sangat ringkas, format "Say ...: naskah" yang
-   direkomendasikan Gemini TTS. Deskripsi panjang berheading Director's
-   Notes terbukti ikut dibacakan model sebelum naskahnya, jadi jangan
-   kembali ke format itu. */
-var STYLE_PRESETS={
-  edukasi:{label:"Edukasi",en:"in a clear, educational tone"},
-  ceria:{label:"Ceria",en:"cheerfully and brightly"},
-  berita:{label:"Pembawa Berita",en:"like a professional news anchor"},
-  tenang:{label:"Tenang & Pelan",en:"calmly and slowly"},
-  semangat:{label:"Bersemangat",en:"with high energy and enthusiasm"},
-  tegas:{label:"Tegas & Formal",en:"in a firm, formal tone"},
-  bisik:{label:"Berbisik",en:"in a soft whisper"},
-  santai:{label:"Santai",en:"in a relaxed, casual tone"},
-  sedih:{label:"Sedih",en:"in a sad, emotional tone"}
-};
-var STYLE_KEYWORDS=[
-  {keys:["edukasi","pendidikan","mengajar","guru","belajar","pelajaran","tutorial","informatif"],preset:"edukasi"},
-  {keys:["ceria","senang","gembira","bahagia","ceria","happy"],preset:"ceria"},
-  {keys:["berita","news","penyiar","anchor"],preset:"berita"},
-  {keys:["tenang","pelan","lembut","rileks","santai","kalem","meditasi"],preset:"tenang"},
-  {keys:["semangat","antusias","energik","enerjik","motivasi"],preset:"semangat"},
-  {keys:["tegas","serius","formal","berwibawa"],preset:"tegas"},
-  {keys:["bisik","berbisik","whisper","asmr"],preset:"bisik"},
-  {keys:["sedih","melankolis","galau"],preset:"sedih"}
-];
-function findPresetForText(raw){
-  var low=" "+raw.toLowerCase().replace(/[^a-z\s]/g," ")+" ";
-  for(var i=0;i<STYLE_KEYWORDS.length;i++){
-    var g=STYLE_KEYWORDS[i];
-    for(var j=0;j<g.keys.length;j++){
-      if(low.indexOf(" "+g.keys[j]+" ")!==-1) return STYLE_PRESETS[g.preset];
-    }
-  }
-  return null;
-}
-function resolveStyleInstruction(raw){
-  raw=(raw||"").trim();
-  if(state.presetEn) return state.presetEn;
-  if(!raw) return "";
-  var preset=findPresetForText(raw);
-  if(preset) return preset.en;
-  return raw.replace(/["\n\r:]+/g," ").split(/\s+/).slice(0,8).join(" ");
-}
-function buildTTSPrompt(text, styleRaw, lang){
-  var phrase=resolveStyleInstruction(styleRaw);
-  var langName={"id-ID":"Bahasa Indonesia","en-US":"English (US)","en-GB":"English (UK)","ja-JP":"Japanese","ko-KR":"Korean","ar-EG":"Arabic"}[lang]||"";
-  if(!phrase&&!langName) return text;
-  var say="Say"+(phrase?" "+phrase:"")+(langName?(phrase?", in ":" in ")+langName+" only":"")+", exactly as written, without translating or adding any words: ";
-  return say+text;
-}
 
 /* ——— Normalisasi angka ke kata Bahasa Indonesia ———
    Voice non-Indonesia (mis. Puck) sering salah baca angka mentah:
@@ -705,33 +641,6 @@ function normalizeNumbersId(text){
     return pre+words+trail+post;
   }).join("");
 }
-function setStylePreset(id, el){
-  var p=STYLE_PRESETS[id]; if(!p) return;
-  var chips=document.querySelectorAll(".style-chip");
-  var wasActive=el && el.classList.contains("active");
-  chips.forEach(function(c){c.classList.remove("active")});
-  if(wasActive){
-    state.presetEn=""; state.presetLabel="";
-    $("styleInput").value="";
-    $("styleNote").className="style-note";
-    $("styleNote").innerHTML="";
-    return;
-  }
-  if(el) el.classList.add("active");
-  state.presetEn=p.en; state.presetLabel=p.label;
-  $("styleInput").value=p.label;
-  var note=$("styleNote");
-  note.className="style-note show";
-  note.innerHTML="<strong>Preset "+escapeHtml(p.label)+" aktif.</strong> Nada ini dikirim sebagai arahan cara membaca saja — kata &ldquo;"+escapeHtml(p.label)+"&rdquo; tidak akan terucap di audio. Yang dibacakan hanya isi kolom naskah.";
-}
-function clearPresetOnType(){
-  if(state.presetEn && $("styleInput").value.trim()!==state.presetLabel){
-    state.presetEn=""; state.presetLabel="";
-    document.querySelectorAll(".style-chip").forEach(function(c){c.classList.remove("active")});
-    $("styleNote").className="style-note";
-    $("styleNote").innerHTML="";
-  }
-}
 
 function $(id){return document.getElementById(id)}
 function switchView(v){
@@ -753,7 +662,6 @@ function renderVoices(){
 }
 function updateChar(){$("charCount").textContent=$("inputText").value.length}
 $("inputText").addEventListener("input",updateChar);
-$("styleInput").addEventListener("input",clearPresetOnType);
 function setExample(i){$("inputText").value=examples[i];updateChar();$("inputText").focus()}
 function showAlert(id,msg,type){var a=$(id);a.className="alert show "+type;a.innerHTML=msg}
 function hideAlert(id){$(id).className="alert"}
@@ -947,11 +855,11 @@ function parseRate(mime){
   if(!mime)return 24000; var m=/rate=(\d+)/.exec(mime); return m?parseInt(m[1],10):24000;
 }
 
-async function callGeminiTTS(text, model, voice, lang, style){
+async function callGeminiTTS(text, model, voice, lang){
   var speakText=text;
   var normBox=$("normalizeNum");
   if(normBox && normBox.checked) speakText=normalizeNumbersId(text);
-  var finalText=buildTTSPrompt(speakText, style, lang);
+  var finalText=speakText;
   var speechConfig={voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}};
   if(lang) speechConfig.languageCode=lang;
   var body={contents:[{parts:[{text:finalText}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:speechConfig}};
@@ -978,7 +886,7 @@ async function testKey(){
   if(!state.apiKey){showAlert("adminAlert","Isi API Key dulu, lalu klik Uji Koneksi.","err");return}
   showAlert("adminAlert","Sedang menguji koneksi ke Gemini API (generate suara “Halo” pakai "+modelLabel($("defaultModel").value)+")…","warn");refreshStatus();
   try{
-    await callGeminiTTS("Halo",$("defaultModel").value,"Kore","id-ID","");
+    await callGeminiTTS("Halo",$("defaultModel").value,"Kore","id-ID");
     showAlert("adminAlert","<strong>Koneksi berhasil.</strong> API Key aktif dan model TTS merespons. Kamu siap generate di tab Generator.","ok");refreshStatus();
   }catch(e){
     showAlert("adminAlert","<strong>Uji koneksi gagal:</strong> "+escapeHtml(e.message)+"<br><span style='font-size:13px'>Periksa: key benar &amp; aktif di AI Studio, kuota tidak habis, dan koneksi internet stabil.</span>","err");
@@ -1000,7 +908,7 @@ async function generateTTS(){
   $("genBtnText").textContent="Sedang membuat suara…";
   try{
     var modelId=$("modelSel").value;
-    var blob=await callGeminiTTS(text,modelId,state.voice,$("langSel").value,$("styleInput").value.trim());
+    var blob=await callGeminiTTS(text,modelId,state.voice,$("langSel").value);
     if(state.lastUrl) URL.revokeObjectURL(state.lastUrl);
     var url=URL.createObjectURL(blob); state.lastBlob=blob; state.lastUrl=url; state.count++;
     var kb=(blob.size/1024).toFixed(1);
