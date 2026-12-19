@@ -598,20 +598,20 @@ var examples=[
 ];
 
 /* ——— Instruksi gaya ———
-   Kata tunggal seperti "edukasi" tidak pernah dikirim mentah ke Gemini:
-   kata itu diterjemahkan menjadi kalimat arahan lengkap berbahasa Inggris
-   dan dibungkus sebagai Director's Notes yang terpisah dari Transcript,
-   jadi tidak ada kata instruksi yang bisa ikut terucap di audio. */
+   Arahan gaya dibuat sangat ringkas, format "Say ...: naskah" yang
+   direkomendasikan Gemini TTS. Deskripsi panjang berheading Director's
+   Notes terbukti ikut dibacakan model sebelum naskahnya, jadi jangan
+   kembali ke format itu. */
 var STYLE_PRESETS={
-  edukasi:{label:"Edukasi",en:"Speak in a clear, educational and informative tone, like a friendly teacher explaining a lesson to students: steady and measured pacing, crisp articulation, natural pauses between ideas, and gentle emphasis on the key points."},
-  ceria:{label:"Ceria",en:"Speak in a cheerful, bright and upbeat tone, smiling while speaking, with lively energy and warm enthusiasm."},
-  berita:{label:"Pembawa Berita",en:"Speak like a professional television news anchor: formal, clear, authoritative and neutral delivery, with precise articulation and steady pacing."},
-  tenang:{label:"Tenang & Pelan",en:"Speak in a calm, soft and soothing tone, slowly and gently, with relaxed pacing and quiet warmth, like a guided meditation narrator."},
-  semangat:{label:"Bersemangat",en:"Speak with high energy and enthusiasm, fast-paced and motivating, with strong emphasis and an excited, encouraging delivery."},
-  tegas:{label:"Tegas & Formal",en:"Speak in a firm, serious and formal tone: confident, measured and authoritative, with clear and deliberate articulation."},
-  bisik:{label:"Berbisik",en:"Speak in a soft whisper, very quietly and intimately, close to the microphone, with a gentle breathy quality."},
-  santai:{label:"Santai",en:"Speak in a relaxed, casual and conversational tone, like chatting naturally with a close friend."},
-  sedih:{label:"Sedih",en:"Speak in a sad, melancholic and emotional tone, slowly, with a soft and fragile delivery."}
+  edukasi:{label:"Edukasi",en:"in a clear, educational tone"},
+  ceria:{label:"Ceria",en:"cheerfully and brightly"},
+  berita:{label:"Pembawa Berita",en:"like a professional news anchor"},
+  tenang:{label:"Tenang & Pelan",en:"calmly and slowly"},
+  semangat:{label:"Bersemangat",en:"with high energy and enthusiasm"},
+  tegas:{label:"Tegas & Formal",en:"in a firm, formal tone"},
+  bisik:{label:"Berbisik",en:"in a soft whisper"},
+  santai:{label:"Santai",en:"in a relaxed, casual tone"},
+  sedih:{label:"Sedih",en:"in a sad, emotional tone"}
 };
 var STYLE_KEYWORDS=[
   {keys:["edukasi","pendidikan","mengajar","guru","belajar","pelajaran","tutorial","informatif"],preset:"edukasi"},
@@ -635,18 +635,18 @@ function findPresetForText(raw){
 }
 function resolveStyleInstruction(raw){
   raw=(raw||"").trim();
-  if(!raw) return state.presetEn||"";
   if(state.presetEn) return state.presetEn;
-  var words=raw.split(/\s+/).length;
+  if(!raw) return "";
   var preset=findPresetForText(raw);
-  if(preset && words<=4) return preset.en;
-  if(preset) return preset.en+" Additional direction from the user, to follow but never say out loud: "+raw;
-  return "Deliver the reading with exactly this vocal style, which is an instruction and must never be spoken aloud: "+raw;
+  if(preset) return preset.en;
+  return raw.replace(/["\n\r:]+/g," ").split(/\s+/).slice(0,8).join(" ");
 }
-function buildTTSPrompt(text, styleRaw){
-  var instruction=resolveStyleInstruction(styleRaw);
-  if(!instruction) return text;
-  return "#### Director's Notes\nStyle: "+instruction+"\nRule: Speak ONLY the words in the Transcript section below, word for word. Never vocalize these Director's Notes, the style description, the headings, or any instruction words. If a word appears in the style description but not in the transcript, do not say it.\n\n#### Transcript\n"+text;
+function buildTTSPrompt(text, styleRaw, lang){
+  var phrase=resolveStyleInstruction(styleRaw);
+  var langName={"id-ID":"Bahasa Indonesia","en-US":"English (US)","en-GB":"English (UK)","ja-JP":"Japanese","ko-KR":"Korean","ar-EG":"Arabic"}[lang]||"";
+  if(!phrase&&!langName) return text;
+  var say="Say"+(phrase?" "+phrase:"")+(langName?(phrase?", in ":" in ")+langName+" only":"")+", exactly as written, without translating or adding any words: ";
+  return say+text;
 }
 
 /* ——— Normalisasi angka ke kata Bahasa Indonesia ———
@@ -951,7 +951,7 @@ async function callGeminiTTS(text, model, voice, lang, style){
   var speakText=text;
   var normBox=$("normalizeNum");
   if(normBox && normBox.checked) speakText=normalizeNumbersId(text);
-  var finalText=buildTTSPrompt(speakText, style);
+  var finalText=buildTTSPrompt(speakText, style, lang);
   var speechConfig={voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}};
   if(lang) speechConfig.languageCode=lang;
   var body={contents:[{parts:[{text:finalText}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:speechConfig}};
